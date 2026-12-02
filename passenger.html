@@ -460,26 +460,21 @@
     <div class="muted reserve-only">Distance is an estimate. The driver will confirm the final fare.</div>
     <div id="fareEstimate" class="route-estimate hidden reserve-only" aria-live="polite"></div>
 
-    <label for="tripType">🚕 যাত্রার ধরন</label>
+    <label for="tripType">যাত্রার ধরন / Trip Type</label>
     <select id="tripType">
-      <option value="one_way">শুধু যাওয়া</option>
-      <option value="round_trip">যাওয়া–আসা (আপ-ডাউন)</option>
+      <option value="one_way">শুধু যাওয়া / One Way</option>
+      <option value="round_trip">আসা-যাওয়া / Round Trip</option>
     </select>
 
     <div id="returnWaitGroup" style="display:none;">
-      <label for="returnAfterHours">⏳ সেখানে কতক্ষণ থাকবেন, তারপর ফিরবেন?</label>
-      <select id="returnAfterHours">
-        <option value="">কতক্ষণ থাকবেন বেছে নিন</option>
-        <option value="1">১ ঘণ্টা</option>
-        <option value="2">২ ঘণ্টা</option>
-        <option value="3">৩ ঘণ্টা</option>
-        <option value="4">৪ ঘণ্টা</option>
-        <option value="5">৫ ঘণ্টা</option>
-        <option value="6">৬ ঘণ্টা</option>
-        <option value="8">৮ ঘণ্টা</option>
-        <option value="12">১২ ঘণ্টা</option>
-        <option value="24">পরের দিন (২৪ ঘণ্টা)</option>
-      </select>
+      <label for="returnDuration">ফেরার আগে সেখানে কতক্ষণ থাকবেন? / How long will you stay before returning?</label>
+      <div style="display:flex;gap:8px;align-items:center;">
+        <input id="returnDuration" type="number" min="1" step="1" inputmode="numeric" placeholder="সময় লিখুন / Enter duration" style="flex:1;min-width:0;">
+        <select id="returnDurationUnit" aria-label="সময়ের একক / Duration unit" style="flex:1;">
+          <option value="minutes">মিনিট / Minutes</option>
+          <option value="hours" selected>ঘণ্টা / Hours</option>
+        </select>
+      </div>
     </div>
 
     <label for="passengers">
@@ -689,13 +684,15 @@
 
   const tripType = document.getElementById("tripType");
   const returnWaitGroup = document.getElementById("returnWaitGroup");
-  const returnAfterHours = document.getElementById("returnAfterHours");
+  const returnDuration = document.getElementById("returnDuration");
+  const returnDurationUnit = document.getElementById("returnDurationUnit");
 
   tripType.addEventListener("change", () => {
     const isRoundTrip = tripType.value === "round_trip";
     returnWaitGroup.style.display = isRoundTrip ? "block" : "none";
-    returnAfterHours.required = isRoundTrip;
-    if (!isRoundTrip) returnAfterHours.value = "";
+    returnDuration.required = isRoundTrip;
+    returnDurationUnit.required = isRoundTrip;
+    if (!isRoundTrip) returnDuration.value = "";
   });
 
   const rideDate =
@@ -1434,17 +1431,26 @@
         return;
       }
 
-      if (tripType.value === "round_trip" && !returnAfterHours.value) {
-        alert("ফেরার আগে কতক্ষণ অপেক্ষা করবেন, সেটি বেছে নিন।");
-        returnAfterHours.focus();
+      if (tripType.value === "round_trip" && (!returnDuration.value || Number(returnDuration.value) < 1)) {
+        alert("ফেরার আগে কতক্ষণ থাকবেন তা মিনিট বা ঘণ্টায় লিখুন / Enter your stay duration in minutes or hours.");
+        returnDuration.focus();
         return;
       }
+
+      const durationValue = tripType.value === "round_trip" ? Number(returnDuration.value) : null;
+      const durationUnit = tripType.value === "round_trip" ? returnDurationUnit.value : null;
+      const durationMinutes = tripType.value === "round_trip"
+        ? durationValue * (durationUnit === "hours" ? 60 : 1)
+        : null;
 
       selectedRide = {
         type: "booking",
         rideType: "reserve",
         tripType: tripType.value,
-        returnAfterHours: tripType.value === "round_trip" ? Number(returnAfterHours.value) : null,
+        returnAfterHours: durationMinutes !== null ? durationMinutes / 60 : null,
+        returnDurationValue: durationValue,
+        returnDurationUnit: durationUnit,
+        returnDurationMinutes: durationMinutes,
         from: from,
         to: to,
         passengers: Number(passengers.value),
@@ -1514,6 +1520,15 @@
 
             returnAfterHours:
               selectedRide.returnAfterHours,
+
+            returnDurationValue:
+              selectedRide.returnDurationValue,
+
+            returnDurationUnit:
+              selectedRide.returnDurationUnit,
+
+            returnDurationMinutes:
+              selectedRide.returnDurationMinutes,
 
             from:
               selectedRide.from,
